@@ -40,4 +40,5 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.13.0")
     implementation("androidx.compose.ui:ui:1.13.0")
     implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")
 }

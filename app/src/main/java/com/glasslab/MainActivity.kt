@@ -24,6 +24,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
@@ -155,6 +165,8 @@ fun GlassLabApp() {
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                 )
                 FloatingBar(state, floatSel) { floatSel = it }
+                Spacer(Modifier.height(18.dp))
+                ReorderableCard(state)
                 Spacer(Modifier.height(18.dp))
                 MotionCard(state)
                 Spacer(Modifier.height(18.dp))
@@ -446,6 +458,74 @@ private fun AnimatedItem(visible: Boolean, index: Int, content: @Composable () -
         enter = fadeIn(tween(260, delayMillis = index * 70)) +
             slideInVertically(tween(300, delayMillis = index * 70)) { it / 4 },
     ) { content() }
+}
+
+/**
+ * 开源库 Reorderable（sh.calvin.reorderable）演示：长按右侧把手拖动排序，
+ * 行跟随手指、其余行弹性让位，并带触感反馈。
+ */
+@Composable
+private fun ReorderableCard(state: GlassLabState) {
+    val items = remember { mutableStateListOf("✈️ 飞行模式", "🌙 深色模式", "🔔 通知", "🎨 主题") }
+    val lazyListState = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
+    val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        items.add(to.index, items.removeAt(from.index))
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    }
+    Column {
+        Text(
+            "拖动排序（Reorderable 开源库）",
+            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+        )
+        GlassBox(
+            modifier = Modifier.fillMaxWidth().height(228.dp),
+            radius = LocalSkin.current.radius.dp,
+            state = state,
+            surface = Surface.Card
+        ) {
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(items, key = { it }) { item ->
+                    ReorderableItem(reorderState, key = item) { isDragging ->
+                        val scale by animateFloatAsState(
+                            targetValue = if (isDragging) 1.03f else 1f,
+                            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                            label = "dragScale"
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isDragging) LocalSkin.current.accentColor.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.35f))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(item, color = Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(
+                                "≡",
+                                color = Color(0xFF3E4654), fontSize = 20.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                    .draggableHandle(
+                                        onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
+                                        onDragStopped = { haptic.performHapticFeedback(HapticFeedbackType.GestureEnd) }
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
